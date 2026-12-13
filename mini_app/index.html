@@ -1,0 +1,48 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arizani ko‘rish va imzolash</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="{% static 'applications/styles.css' %}" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h3>Arizani tekshiring va imzolang</h3>
+      <p id="metaInfo" class="meta">Ariza yuklanmoqda...</p>
+    </header>
+
+    <section class="pdf-section">
+      <iframe id="pdfFrame" title="PDF hujjat" loading="lazy"></iframe>
+      <p id="pdfWarning" class="warning hidden">
+        PDF havolasi topilmadi yoki brauzer uni ichki oynada ocholmayapti.
+      </p>
+    </section>
+
+    <section class="sign-section">
+      <label for="signatureCanvas" class="sign-label">
+        Barmog‘ingiz bilan imzo chizing:
+      </label>
+      <div class="canvas-wrapper">
+        <canvas id="signatureCanvas"></canvas>
+      </div>
+
+      <div id="errorBox" class="error-box hidden"></div>
+
+      <div class="actions">
+        <button type="button" id="clearBtn" class="btn btn-secondary">
+          Tozalash
+        </button>
+        <button type="button" id="submitBtn" class="btn btn-primary" disabled>
+          Imzolash va yuborish
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script src="{% static 'applications/app.js' %}"></script>
+</body>
+</html>

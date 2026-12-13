@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ariza {{ application.application_number }}</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .back-link {
+      display: inline-block;
+      margin-bottom: 12px;
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    h2 {
+      margin: 0 0 12px;
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 16px;
+    }
+    .info-grid p {
+      margin: 6px 0;
+    }
+    .box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px 16px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a class="back-link" href="{% url 'application_list' %}">← Ro‘yxatga qaytish</a>
+    <h2>Ariza: {{ application.application_number }}</h2>
+
+    <div class="info-grid">
+      <p><b>STIR / JSHSHIR:</b> {{ application.tax_id }}</p>
+      <p><b>Telefon:</b> {{ application.phone }}</p>
+      <p><b>Ulanish turi:</b> {{ application.get_connection_type_display }}</p>
+      <p><b>Hujjat turi:</b> {{ application.get_doc_type_display|default:"—" }}</p>
+      <p><b>Holati:</b> {{ application.get_status_display }}</p>
+    </div>
+
+    <h3>Yuklangan hujjatlar</h3>
+    <div class="box">
+      <ul>
+        {% for f in application.files.all %}
+          <li><a href="{{ f.file.url }}" target="_blank" download>{{ f.get_kind_display }}</a></li>
+        {% empty %}
+          <li>Hujjatlar yuklanmagan.</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    <h3>Lokatsiya</h3>
+    <div class="box">
+      {% if application.latitude and application.longitude %}
+        <p>Koordinatalar: {{ application.latitude }}, {{ application.longitude }}</p>
+        <a href="https://maps.google.com/?q={{ application.latitude }},{{ application.longitude }}" target="_blank">
+          Xaritada ochish
+        </a>
+      {% else %}
+        <p>Lokatsiya yuborilmagan.</p>
+      {% endif %}
+    </div>
+
+    <h3>Imzosiz PDF biriktirish</h3>
+    <div class="box">
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Saqlash</button>
+      </form>
+      {% if application.unsigned_pdf %}
+        <p>Joriy imzosiz PDF: <a href="{{ application.unsigned_pdf.url }}" target="_blank">Ko‘rish</a></p>
+      {% endif %}
+      {% if application.signed_pdf %}
+        <p><b>Imzolangan PDF:</b> <a href="{{ application.signed_pdf.url }}" target="_blank" download>Yuklab olish</a></p>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

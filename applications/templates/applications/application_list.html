@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arizalar ro‘yxati</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h2 {
+      margin: 0;
+    }
+    .filters a {
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: #0f172a;
+      font-size: 14px;
+      margin-right: 6px;
+    }
+    .filters a.active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #e2e8f0;
+      padding: 10px;
+      text-align: left;
+    }
+    th {
+      background: #f8fafc;
+    }
+    a.btn-link {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <h2>Arizalar ro‘yxati</h2>
+      <div class="filters">
+        <a href="{% url 'application_list' %}" class="{% if not current_status %}active{% endif %}">Barchasi</a>
+        {% for code, label in statuses %}
+          <a href="?status={{ code }}" class="{% if current_status == code %}active{% endif %}">{{ label }}</a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Ariza raqami</th>
+          <th>Sana</th>
+          <th>STIR / JSHSHIR</th>
+          <th>Telefon</th>
+          <th>Ulanish turi</th>
+          <th>Holati</th>
+          <th>Amal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for app in applications %}
+          <tr>
+            <td>{{ app.application_number }}</td>
+            <td>{{ app.created_at|date:"d.m.Y H:i" }}</td>
+            <td>{{ app.tax_id }}</td>
+            <td>{{ app.phone }}</td>
+            <td>{{ app.get_connection_type_display }}</td>
+            <td>{{ app.get_status_display }}</td>
+            <td><a class="btn-link" href="{% url 'application_detail' app.id %}">Ochish</a></td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="7">Arizalar topilmadi.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</body>
+</html>
