@@ -115,3 +115,17 @@ def sign_site_by_number_kb(
     clean_base = base_url.rstrip("/")
     site_url = f"{clean_base}/?app_number={app_number}"
     return sign_site_kb(site_url)
+
+def sign_mini_app_kb(url: str) -> InlineKeyboardMarkup:
+    button = (
+        InlineKeyboardButton(
+            text="✍️ Hujjatni imzolash",
+            web_app=WebAppInfo(url=url),
+        )
+        if url.startswith("https://")
+        else InlineKeyboardButton(
+            text="✍️ Hujjatni imzolash",
+            url=url,
+        )
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[[button]])
