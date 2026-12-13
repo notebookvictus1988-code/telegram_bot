@@ -256,28 +256,27 @@ async def submit_application(callback: CallbackQuery, state: FSMContext) -> None
     app = await save_application_with_files()
     await state.clear()
 
-    mini_app_url = (getattr(settings, "MINI_APP_URL", "") or "").strip()
-    if mini_app_url:
-        sep = "&" if "?" in mini_app_url else "?"
-        sign_url = f"{mini_app_url}{sep}app_number={app.application_number}"
-        sign_kb = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [
-                    InlineKeyboardButton(
-                        text="Hujjatni imzolash",
-                        web_app=WebAppInfo(url=sign_url),
-                    )
-                ]
-            ]
+    raw_url = (getattr(settings, "MINI_APP_URL", "") or "").strip()
+    base_url = raw_url or "http://52.62.141.227/"
+    sep = "&" if "?" in base_url else "?"
+    sign_url = f"{base_url}{sep}app_number={app.application_number}"
+
+    site_button = (
+        InlineKeyboardButton(
+            text="Saytga o‘tish / Imzolash",
+            web_app=WebAppInfo(url=sign_url),
         )
-        await callback.message.answer(
-            f"Arizangiz qabul qilindi!\nAriza raqami: <b>{app.application_number}</b>\n\n"
-            "Hujjatni imzolash uchun quyidagi tugmani bosing:",
-            reply_markup=sign_kb,
+        if sign_url.startswith("https://")
+        else InlineKeyboardButton(
+            text="Saytga o‘tish",
+            url=sign_url,
         )
-    else:
-        await callback.message.answer(
-            f"Arizangiz qabul qilindi!\nAriza raqami: <b>{app.application_number}</b>",
-            reply_markup=start_kb(),
-        )
+    )
+    reply_kb = InlineKeyboardMarkup(inline_keyboard=[[site_button]])
+
+    await callback.message.answer(
+        f"Arizangiz qabul qilindi!\nAriza raqami: <b>{app.application_number}</b>\n\n"
+        "Saytga o‘tish va hujjatni ko‘rib chiqish uchun quyidagi tugmani bosing:",
+        reply_markup=reply_kb,
+    )
     await callback.answer()
