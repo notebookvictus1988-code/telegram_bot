@@ -1,8 +1,12 @@
 import base64
 import binascii
 from datetime import datetime
+import hashlib
 from pathlib import Path
 import fitz  # PyMuPDF
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+UNSIGNED_PDF_DIR = BASE_DIR / "unsigned_pdfs"
 
 
 class SignatureError(Exception):
@@ -44,6 +48,54 @@ def _fit_rect_keeping_aspect(target_rect: fitz.Rect, img_width: int, img_height:
     new_w = new_h * img_ratio
     x0 = target_rect.x0 + (target_rect.width - new_w) / 2
     return fitz.Rect(x0, target_rect.y0, x0 + new_w, target_rect.y1)
+
+
+def generate_unsigned_pdf(application, output_dir: Path | str | None = None) -> tuple[str, str]:
+    """
+    Ariza bo'yicha imzolanmagan PDF yaratadi, `unsigned_pdfs` papkasiga saqlaydi
+    va (fayl yo'li, SHA-256 hash) qaytaradi.
+    """
+    target_dir = Path(output_dir) if output_dir else UNSIGNED_PDF_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    app_number = (
+        getattr(application, "number", None)
+        or getattr(application, "app_number", None)
+        or getattr(application, "application_number", None)
+        or str(application.pk)
+    )
+    file_path = target_dir / f"{app_number}_unsigned.pdf"
+
+    doc = fitz.open()
+    try:
+        page = doc.new_page(width=595, height=842)  # A4 o'lchami (pt)
+        x = 50
+        y = 70
+
+        lines = [
+            "ARIZA / HUJJAT (IMZOLANMAGAN NUSXA)",
+            f"Ariza raqami: {app_number}",
+            f"STIR / JSHSHIR: {getattr(application, 'inn_pinfl', '-')}",
+            f"Telefon: {getattr(application, 'phone', '-')}",
+            f"Ulanish turi: {getattr(application, 'connection_type', '-')}",
+            f"Hujjat turi: {getattr(application, 'doc_type', '-')}",
+            f"Lokatsiya: {getattr(application, 'latitude', '-')}, {getattr(application, 'longitude', '-')}",
+            "",
+            "Imzo:",
+            "Sana:",
+        ]
+
+        for line in lines:
+            if line:
+                page.insert_text(fitz.Point(x, y), line, fontsize=11, color=(0, 0, 0))
+            y += 26
+
+        doc.save(str(file_path))
+    finally:
+        doc.close()
+
+    pdf_hash = hashlib.sha256(file_path.read_bytes()).hexdigest()
+    return str(file_path), pdf_hash
 
 
 def attach_signature_to_pdf(
