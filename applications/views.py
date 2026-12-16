@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView, LogoutView
+from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -28,10 +29,49 @@ class OperatorLogoutView(LogoutView):
     pass
 
 
+def _is_operator(user) -> bool:
+    return bool(user and user.is_authenticated and (user.is_staff or user.is_superuser))
+
+
+def _user_can_access_application(user, application: Application) -> bool:
+    if not user or not user.is_authenticated:
+        return False
+    if _is_operator(user):
+        return True
+
+    if getattr(application, "user_id", None) is not None and application.user_id == user.id:
+        return True
+
+    user_tg_id = getattr(user, "telegram_user_id", None) or getattr(user, "telegram_id", None)
+    app_tg_id = getattr(application, "telegram_user_id", None)
+    if user_tg_id is not None and app_tg_id is not None and str(user_tg_id) == str(app_tg_id):
+        return True
+
+    user_phone = getattr(user, "phone", None) or getattr(user, "phone_number", None)
+    app_phone = getattr(application, "phone", None) or getattr(application, "phone_number", None)
+    if user_phone and app_phone and str(user_phone).strip() == str(app_phone).strip():
+        return True
+
+    return False
+
+
 @login_required
 def application_list_view(request):
     status_filter = request.GET.get("status", "").strip()
-    qs = Application.objects.order_by("-created_at")
+
+    if _is_operator(request.user):
+        qs = Application.objects.order_by("-created_at")
+    else:
+        # Oddiy foydalanuvchi faqat o'z arizalarini ko'radi
+        if getattr(Application, "user", None) is not None:
+            qs = Application.objects.filter(user=request.user).order_by("-created_at")
+        elif getattr(request.user, "telegram_user_id", None) is not None:
+            qs = Application.objects.filter(
+                telegram_user_id=request.user.telegram_user_id
+            ).order_by("-created_at")
+        else:
+            qs = Application.objects.none()
+
     if status_filter in dict(Application.Status.choices):
         qs = qs.filter(status=status_filter)
 
@@ -42,6 +82,7 @@ def application_list_view(request):
             "applications": qs,
             "current_status": status_filter,
             "statuses": Application.Status.choices,
+            "is_operator": _is_operator(request.user),
         },
     )
 
@@ -49,6 +90,9 @@ def application_list_view(request):
 @login_required
 def application_detail_view(request, app_id: int):
     application = get_object_or_404(Application, id=app_id)
+    if not _user_can_access_application(request.user, application):
+        raise PermissionDenied("Sizda ushbu arizani ko‘rish huquqi yo‘q.")
+
     if request.method == "POST":
         form = UnsignedPdfUploadForm(request.POST, request.FILES, instance=application)
         if form.is_valid():
@@ -65,6 +109,7 @@ def application_detail_view(request, app_id: int):
         {
             "application": application,
             "form": form,
+            "is_operator": _is_operator(request.user),
         },
     )
 
@@ -102,6 +147,7 @@ def mini_app_view(request):
             "pdf_hash": pdf_hash,
         },
     )
+
 
 def _find_static_asset(filename: str) -> Path:
     base_dir = Path(settings.BASE_DIR)
@@ -193,38 +239,3 @@ def sign_application_api(request, app_id: int):
         return JsonResponse({"error": "Данные Telegram не прошли проверку"}, status=403)
 
     application = get_object_or_404(Application, id=app_id)
-
-    if application.telegram_user_id != tg_user["id"]:
-        return JsonResponse({"error": "Подписать эту заявку может только её владелец"}, status=403)
-
-    if not signature_image or not isinstance(signature_image, str):
-        return JsonResponse({"error": "Подпись не нарисована"}, status=400)
-
-    if not application.unsigned_pdf or not application.pdf_hash:
-        return JsonResponse({"error": "К заявке не прикреплён PDF-документ для подписи"}, status=400)
-
-    if application.pdf_hash != client_pdf_hash:
-        return JsonResponse(
-            {"error": "Текст документа обновлён. Откройте свежую копию PDF и подпишите заново."},
-            status=409,
-        )
-
-    signed_rel_path = f"signed_pdfs/app_{application.id}_signed.pdf"
-    sig_rel_path = f"signatures/app_{application.id}_sig.png"
-
-    try:
-        attach_signature_to_pdf(
-            unsigned_pdf_path=application.unsigned_pdf.path,
-            signature_base64=signature_image,
-            output_pdf_path=f"{settings.MEDIA_ROOT}/{signed_rel_path}",
-            signature_png_path=f"{settings.MEDIA_ROOT}/{sig_rel_path}",
-        )
-    except SignatureError as exc:
-        return JsonResponse({"error": str(exc)}, status=400)
-
-    application.signed_pdf.name = signed_rel_path
-    application.signed_at = timezone.now()
-    application.status = Application.Status.SIGNED
-    application.save(update_fields=["signed_pdf", "signed_at", "status"])
-
-    return JsonResponse({"ok": True, "message": "Заявка успешно подписана"})
