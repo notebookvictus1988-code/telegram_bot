@@ -16,7 +16,10 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .forms import UnsignedPdfUploadForm
 from .models import Application
-from .pdf_signer import SignatureError, attach_signature_to_pdf
+from .pdf_signer import SignatureError, attach_signature_to_pdf, generate_unsigned_pdf
+
+from django.core.files import File
+
 
 MAX_INIT_DATA_AGE_SECONDS = 86400  # 24 часа
 
@@ -93,6 +96,8 @@ def application_detail_view(request, app_id: int):
     if not _user_can_access_application(request.user, application):
         raise PermissionDenied("Sizda ushbu arizani ko‘rish huquqi yo‘q.")
 
+    _ensure_unsigned_pdf(application)
+
     if request.method == "POST":
         form = UnsignedPdfUploadForm(request.POST, request.FILES, instance=application)
         if form.is_valid():
@@ -113,7 +118,24 @@ def application_detail_view(request, app_id: int):
         },
     )
 
+def _ensure_unsigned_pdf(application: Application) -> None:
+    if application.unsigned_pdf and getattr(application, "pdf_hash", None):
+        return
 
+    pdf_path, pdf_hash = generate_unsigned_pdf(application)
+
+    field = application._meta.get_field("unsigned_pdf")
+    if field.get_internal_type() == "FileField":
+        with open(pdf_path, "rb") as f:
+            application.unsigned_pdf.save(Path(pdf_path).name, File(f), save=False)
+    else:
+        application.unsigned_pdf = pdf_path
+
+    if hasattr(application, "pdf_hash"):
+        application.pdf_hash = pdf_hash
+
+    application.save()
+    
 def mini_app_view(request):
     app_number = (request.GET.get("app_number") or "").strip()
     raw_app_id = (request.GET.get("app_id") or "").strip()
@@ -130,6 +152,7 @@ def mini_app_view(request):
     resolved_app_number = app_number
 
     if application:
+        _ensure_unsigned_pdf(application)
         resolved_app_id = str(application.id)
         resolved_app_number = getattr(application, "application_number", "") or app_number
         pdf_hash = getattr(application, "pdf_hash", "") or ""
